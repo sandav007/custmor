@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מערכת ניהול לקוחות</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Heebo', sans-serif;
+        }
+        .rtl {
+            direction: rtl;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 rtl">
+    <div class="container mx-auto p-4 max-w-6xl">
+        <!-- Header -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">
+                <i class="fas fa-users text-blue-600 ml-2"></i>
+                מערכת ניהול לקוחות
+            </h1>
+            <p class="text-gray-600">עקוב אחרי הלקוחות שלך, פגישות ותשלומים בקלות</p>
+        </div>
+
+        <!-- Add New Client Form -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                <i class="fas fa-user-plus text-green-600 ml-2"></i>
+                הוספת לקוח חדש
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">שם לקוח</label>
+                    <input type="text" id="clientName" placeholder="הכנס שם לקוח" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">טלפון</label>
+                    <input type="tel" id="clientPhone" placeholder="050-1234567" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">אימייל</label>
+                    <input type="email" id="clientEmail" placeholder="example@email.com" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+            </div>
+            <button onclick="addClient()" 
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md font-medium transition-colors">
+                <i class="fas fa-plus ml-2"></i>
+                הוסף לקוח
+            </button>
+        </div>
+
+        <!-- Clients List -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                <i class="fas fa-list text-purple-600 ml-2"></i>
+                רשימת לקוחות
+            </h2>
+            <div id="clientsList" class="space-y-4">
+                <p class="text-gray-500 text-center py-8">אין לקוחות במערכת. הוסף לקוח ראשון!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Client Modal -->
+    <div id="editModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden">
+        <div class="flex items-center justify-center min-h-screen">
+            <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md mx-4">
+                <h3 class="text-lg font-semibold mb-4">עריכת פרטי לקוח</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">שם</label>
+                        <input type="text" id="editName" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">טלפון</label>
+                        <input type="tel" id="editPhone" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">אימייל</label>
+                        <input type="email" id="editEmail" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">סכום תשלום</label>
+                        <input type="number" id="editPayment" placeholder="₪" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-2 mt-6">
+                    <button onclick="closeEditModal()" class="px-4 py-2 text-gray-600 hover:text-gray-800">ביטול</button>
+                    <button onclick="saveClientEdit()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md">שמור</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let clients = JSON.parse(localStorage.getItem('clients')) || [];
+        let editingClientId = null;
+
+        // Add new client
+        function addClient() {
+            const name = document.getElementById('clientName').value.trim();
+            const phone = document.getElementById('clientPhone').value.trim();
+            const email = document.getElementById('clientEmail').value.trim();
+
+            if (!name) {
+                alert('נא להכניס שם לקוח');
+                return;
+            }
+
+            const client = {
+                id: Date.now(),
+                name,
+                phone,
+                email,
+                lastMeeting: null,
+                nextMeeting: null,
+                lastPayment: null,
+                lastPaymentAmount: 0,
+                nextPayment: null
+            };
+
+            clients.push(client);
+            saveToStorage();
+            displayClients();
+            clearForm();
+        }
+
+        // Clear form
+        function clearForm() {
+            document.getElementById('clientName').value = '';
+            document.getElementById('clientPhone').value = '';
+            document.getElementById('clientEmail').value = '';
+        }
+
+        // Display clients
+        function displayClients() {
+            const clientsList = document.getElementById('clientsList');
+            
+            if (clients.length === 0) {
+                clientsList.innerHTML = '<p class="text-gray-500 text-center py-8">אין לקוחות במערכת. הוסף לקוח ראשון!</p>';
+                return;
+            }
+
+            clientsList.innerHTML = clients.map(client => `
+                <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800">${client.name}</h3>
+                            <div class="text-sm text-gray-600 space-y-1">
+                                ${client.phone ? `<p><i class="fas fa-phone text-blue-500 ml-1"></i> ${client.phone}</p>` : ''}
+                                ${client.email ? `<p><i class="fas fa-envelope text-green-500 ml-1"></i> ${client.email}</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button onclick="editClient(${client.id})" 
+                                    class="text-blue-600 hover:text-blue-800 p-1">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteClient(${client.id})" 
+                                    class="text-red-600 hover:text-red-800 p-1">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div class="bg-blue-50 p-3 rounded-md">
+                            <h4 class="font-medium text-blue-800 mb-2">
+                                <i class="fas fa-calendar text-blue-600 ml-1"></i>
+                                פגישות
+                            </h4>
+                            <p class="text-sm text-gray-700">
+                                פגישה אחרונה: ${client.lastMeeting ? formatDate(client.lastMeeting) : 'לא נקבעה'}
+                            </p>
+                            <p class="text-sm text-gray-700">
+                                פגישה הבאה: ${client.nextMeeting ? formatDate(client.nextMeeting) : 'לא נקבעה'}
+                            </p>
+                        </div>
+                        
+                        <div class="bg-green-50 p-3 rounded-md">
+                            <h4 class="font-medium text-green-800 mb-2">
+                                <i class="fas fa-shekel-sign text-green-600 ml-1"></i>
+                                תשלומים
+                            </h4>
+                            <p class="text-sm text-gray-700">
+                                תשלום אחרון: ${client.lastPayment ? formatDate(client.lastPayment) + ' - ₪' + client.lastPaymentAmount : 'לא נרשם'}
+                            </p>
+                            <p class="text-sm text-gray-700">
+                                תשלום הבא: ${client.nextPayment ? formatDate(client.nextPayment) : 'לא נקבע'}
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="completeMeeting(${client.id})" 
+                                class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm font-medium">
+                            <i class="fas fa-check ml-1"></i>
+                            פגישה הושלמה
+                        </button>
+                        <button onclick="scheduleNextMeeting(${client.id})" 
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium">
+                            <i class="fas fa-calendar-plus ml-1"></i>
+                            קבע פגישה הבאה
+                        </button>
+                        <button onclick="recordPayment(${client.id})" 
+                                class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-md text-sm font-medium">
+                            <i class="fas fa-money-bill ml-1"></i>
+                            רשום תשלום
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Complete meeting
+        function completeMeeting(clientId) {
+            const client = clients.find(c => c.id === clientId);
+            if (!client) return;
+
+            const today = new Date().toISOString().split('T')[0];
+            client.lastMeeting = client.nextMeeting || today;
+            client.nextMeeting = null;
+
+            saveToStorage();
+            displayClients();
+        }
+
+        // Schedule next meeting
+        function scheduleNextMeeting(clientId) {
+            const client = clients.find(c => c.id === clientId);
+            if (!client) return;
+
+            const date = prompt('הכנס תאריך לפגישה הבאה (dd/mm/yyyy):');
+            if (date) {
+                const formattedDate = convertDateFormat(date);
+                if (formattedDate) {
+                    client.nextMeeting = formattedDate;
+                    saveToStorage();
+                    displayClients();
+                } else {
+                    alert('פורמט תאריך לא תקין');
+                }
+            }
+        }
+
+        // Record payment
+        function recordPayment(clientId) {
+            const client = clients.find(c => c.id === clientId);
+            if (!client) return;
+
+            const amount = prompt('הכנס סכום תשלום:');
+            if (amount && !isNaN(amount)) {
+                const today = new Date().toISOString().split('T')[0];
+                client.lastPayment = today;
+                client.lastPaymentAmount = parseInt(amount);
+                
+                const nextPaymentDate = prompt('הכנס תאריך לתשלום הבא (dd/mm/yyyy) - אופציונלי:');
+                if (nextPaymentDate) {
+                    const formattedDate = convertDateFormat(nextPaymentDate);
+                    if (formattedDate) {
+                        client.nextPayment = formattedDate;
+                    }
+                }
+                
+                saveToStorage();
+                displayClients();
+            }
+        }
+
+        // Edit client
+        function editClient(clientId) {
+            const client = clients.find(c => c.id === clientId);
+            if (!client) return;
+
+            editingClientId = clientId;
+            document.getElementById('editName').value = client.name;
+            document.getElementById('editPhone').value = client.phone || '';
+            document.getElementById('editEmail').value = client.email || '';
+            document.getElementById('editPayment').value = client.lastPaymentAmount || '';
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        // Close edit modal
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+            editingClientId = null;
+        }
+
+        // Save client edit
+        function saveClientEdit() {
+            if (!editingClientId) return;
+
+            const client = clients.find(c => c.id === editingClientId);
+            if (!client) return;
+
+            client.name = document.getElementById('editName').value.trim();
+            client.phone = document.getElementById('editPhone').value.trim();
+            client.email = document.getElementById('editEmail').value.trim();
+            
+            const paymentAmount = document.getElementById('editPayment').value;
+            if (paymentAmount && !isNaN(paymentAmount)) {
+                client.lastPaymentAmount = parseInt(paymentAmount);
+            }
+
+            saveToStorage();
+            displayClients();
+            closeEditModal();
+        }
+
+        // Delete client
+        function deleteClient(clientId) {
+            if (confirm('האם אתה בטוח שברצונך למחוק את הלקוח?')) {
+                clients = clients.filter(c => c.id !== clientId);
+                saveToStorage();
+                displayClients();
+            }
+        }
+
+        // Utility functions
+        function saveToStorage() {
+            localStorage.setItem('clients', JSON.stringify(clients));
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('he-IL');
+        }
+
+        function convertDateFormat(dateString) {
+            // Convert dd/mm/yyyy to yyyy-mm-dd
+            const parts = dateString.split('/');
+            if (parts.length === 3) {
+                const day = parts[0].padStart(2, '0');
+                const month = parts[1].padStart(2, '0');
+                const year = parts[2];
+                return `${year}-${month}-${day}`;
+            }
+            return null;
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            displayClients();
+        });
+
+        // Handle Enter key in form
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const activeElement = document.activeElement;
+                if (activeElement.id === 'clientName' || activeElement.id === 'clientPhone' || activeElement.id === 'clientEmail') {
+                    addClient();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
+    <script id="html_badge_script1">
+        window.__genspark_remove_badge_link = "https://www.genspark.ai/api/html_badge/" +
+            "remove_badge?token=To%2FBnjzloZ3UfQdcSaYfDvxZbuOFmpCyJvJGkDynUnAnOogjnxgcRXOvFN15%2B05py4515FyrfYuPIMsJjlgdAePrxIRrEAoN%2B9ISxE3XGDnWDEOSNeYeCkYQD6dTdM6IM5T44wtcHZsaxnFbpNBGuhQD96S%2BsEStxEDo1ZXtQdTyNCeNGKDU5ncV49%2FPPgoC8bpm2jSNpUfFLzrWmOfG9FYrBUgikgYcL5g4JoZi6FqrCSaW56l%2Fory20npOjJrNNzBVLZt%2FR1dej8l5lo90l0mNf%2BCix33GkqbNPAoSc3GDPPW44reXELL63i7GrOmBu6dbJf25Wt7eY9nGTCMGC5wWo%2BiS4zIrn1XAlpWz0WwHlKzAC7r3QvFO97CM357HhdCXUbxZrb%2BGJQ7hELUMVd4xT5xQQQ0C65GYsM%2B3D1VTqNMrelukt8SVWwj8916A84hTSYZrXs1K%2BPRCBdPP3o76mZOrwByEizNLsEy%2BRKxUudxkSQaRAst9ayABJmXP5gklbRY6JhTsKMjubMKuOA%3D%3D";
+        window.__genspark_locale = "en-US";
+        window.__genspark_token = "To/BnjzloZ3UfQdcSaYfDvxZbuOFmpCyJvJGkDynUnAnOogjnxgcRXOvFN15+05py4515FyrfYuPIMsJjlgdAePrxIRrEAoN+9ISxE3XGDnWDEOSNeYeCkYQD6dTdM6IM5T44wtcHZsaxnFbpNBGuhQD96S+sEStxEDo1ZXtQdTyNCeNGKDU5ncV49/PPgoC8bpm2jSNpUfFLzrWmOfG9FYrBUgikgYcL5g4JoZi6FqrCSaW56l/ory20npOjJrNNzBVLZt/R1dej8l5lo90l0mNf+Cix33GkqbNPAoSc3GDPPW44reXELL63i7GrOmBu6dbJf25Wt7eY9nGTCMGC5wWo+iS4zIrn1XAlpWz0WwHlKzAC7r3QvFO97CM357HhdCXUbxZrb+GJQ7hELUMVd4xT5xQQQ0C65GYsM+3D1VTqNMrelukt8SVWwj8916A84hTSYZrXs1K+PRCBdPP3o76mZOrwByEizNLsEy+RKxUudxkSQaRAst9ayABJmXP5gklbRY6JhTsKMjubMKuOA==";
+    </script>
+    
+    <script id="html_notice_dialog_script" src="https://www.genspark.ai/notice_dialog.js"></script>
+    
